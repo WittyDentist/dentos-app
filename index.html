@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DentOS — Live Clinic Intelligence</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --teal:#00C9C8;--teal2:#00A3A2;--navy:#080F1E;--navy2:#0D1B2E;--navy3:#122040;
+  --card:#0B1628;--white:#EFF6FF;--muted:#7A90B0;--alert:#FF5C5C;--warn:#FFBE45;--green:#2EFFA0;
+  --blue:#60C8FF;--purple:#9B8FFF;--orange:#FF9B6B;
+}
+html{scroll-behavior:smooth}
+body{background:var(--navy);color:var(--white);font-family:'Inter',sans-serif;font-size:14px;line-height:1.6;overflow-x:hidden;min-height:100vh}
+
+/* ── TOPBAR ── */
+#topbar{
+  position:fixed;top:0;left:0;right:0;z-index:200;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:12px 24px;
+  background:rgba(8,15,30,0.85);backdrop-filter:blur(16px);
+  border-bottom:1px solid rgba(0,201,200,0.12);
+}
+.tb-left{display:flex;align-items:center;gap:14px}
+.logo{font-family:'Space Grotesk',sans-serif;font-size:1.3rem;font-weight:700;color:var(--teal);letter-spacing:-0.5px}
+.live-pill{display:flex;align-items:center;gap:5px;background:rgba(46,255,160,0.1);border:1px solid rgba(46,255,160,0.3);border-radius:100px;padding:3px 10px;font-size:0.65rem;color:var(--green);letter-spacing:1.5px;font-weight:600}
+.live-dot{width:5px;height:5px;border-radius:50%;background:var(--green);animation:blink 1.2s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0.2}}
+.tb-right{display:flex;align-items:center;gap:12px}
+.clock{font-family:'Space Grotesk',sans-serif;font-size:1rem;font-weight:600;color:var(--teal)}
+.score-badge{background:rgba(0,201,200,0.1);border:1px solid rgba(0,201,200,0.25);border-radius:8px;padding:4px 12px;font-size:0.75rem;color:var(--white)}
+.score-badge span{color:var(--teal);font-weight:700}
+
+/* ── LAYOUT ── */
+#app{padding-top:58px;display:grid;grid-template-columns:220px 1fr 260px;grid-template-rows:auto 1fr;min-height:100vh}
+@media(max-width:900px){#app{grid-template-columns:1fr;grid-template-rows:auto}}
+
+/* ── SIDEBAR LEFT ── */
+#sidebar{
+  grid-row:1/3;background:var(--navy2);
+  border-right:1px solid rgba(255,255,255,0.05);
+  padding:20px 0;display:flex;flex-direction:column;gap:4px;
+}
+.nav-item{
+  display:flex;align-items:center;gap:10px;
+  padding:10px 20px;cursor:pointer;border-radius:0;
+  font-size:0.82rem;color:var(--muted);transition:all 0.2s;
+  border-left:3px solid transparent;
+}
+.nav-item:hover{background:rgba(0,201,200,0.05);color:var(--white)}
+.nav-item.active{background:rgba(0,201,200,0.08);color:var(--teal);border-left-color:var(--teal)}
+.nav-icon{font-size:1rem;width:20px;text-align:center}
+.nav-section{font-size:0.6rem;letter-spacing:2px;color:rgba(122,144,176,0.5);padding:16px 20px 6px;text-transform:uppercase}
+.stat-mini{padding:8px 20px;display:flex;justify-content:space-between;align-items:center}
+.stat-mini-label{font-size:0.7rem;color:var(--muted)}
+.stat-mini-val{font-family:'Space Grotesk',sans-serif;font-size:0.9rem;font-weight:700}
+
+/* ── MAIN ── */
+#main{padding:20px;display:flex;flex-direction:column;gap:16px;overflow-y:auto}
+
+/* ── PANELS ── */
+.panel{display:none}
+.panel.active{display:block}
+
+/* ── SECTION TITLE ── */
+.sec-title{font-family:'Space Grotesk',sans-serif;font-size:1rem;font-weight:600;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.sec-title span{font-size:0.65rem;color:var(--muted);font-family:'Inter',sans-serif;font-weight:400}
+
+/* ── CHAIRS GRID ── */
+.chairs-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:16px}
+@media(max-width:600px){.chairs-grid{grid-template-columns:repeat(5,1fr)}}
+.chair-card{
+  background:var(--card);border-radius:12px;
+  padding:12px 8px;text-align:center;
+  border:1px solid;cursor:pointer;
+  transition:transform 0.2s,box-shadow 0.2s;
+  position:relative;overflow:hidden;
+}
+.chair-card:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,0,0,0.4)}
+.chair-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px}
+.chair-card.ready{border-color:rgba(46,255,160,0.25)}
+.chair-card.ready::before{background:var(--green)}
+.chair-card.busy{border-color:rgba(0,201,200,0.25)}
+.chair-card.busy::before{background:var(--teal)}
+.chair-card.delay{border-color:rgba(255,190,69,0.3)}
+.chair-card.delay::before{background:var(--warn)}
+.chair-card.alert{border-color:rgba(255,92,92,0.3);animation:alertpulse 2s infinite}
+.chair-card.alert::before{background:var(--alert)}
+@keyframes alertpulse{0%,100%{box-shadow:0 0 0 0 rgba(255,92,92,0.2)}50%{box-shadow:0 0 0 6px rgba(255,92,92,0)}}
+.chair-card.prep{border-color:rgba(122,144,176,0.2)}
+.chair-card.prep::before{background:var(--muted)}
+.chair-num{font-family:'Space Grotesk',sans-serif;font-size:1.2rem;font-weight:700;line-height:1}
+.chair-status{font-size:0.6rem;letter-spacing:0.8px;text-transform:uppercase;margin-top:3px;font-weight:600}
+.chair-card.ready .chair-status{color:var(--green)}
+.chair-card.busy .chair-status{color:var(--teal)}
+.chair-card.delay .chair-status{color:var(--warn)}
+.chair-card.alert .chair-status{color:var(--alert)}
+.chair-card.prep .chair-status{color:var(--muted)}
+.chair-patient{font-size:0.65rem;color:var(--muted);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chair-timer{font-size:0.65rem;color:var(--muted);margin-top:2px}
+
+/* ── METRICS ROW ── */
+.metrics-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+@media(max-width:700px){.metrics-row{grid-template-columns:repeat(2,1fr)}}
+.metric-card{background:var(--card);border-radius:12px;padding:16px;border:1px solid rgba(255,255,255,0.05)}
+.metric-label{font-size:0.65rem;color:var(--muted);text-transform:uppercase;letter-spacing:1.2px;margin-bottom:6px}
+.metric-val{font-family:'Space Grotesk',sans-serif;font-size:1.8rem;font-weight:700;line-height:1}
+.metric-sub{font-size:0.7rem;color:var(--muted);margin-top:3px}
+.trend-up{color:var(--alert)}
+.trend-ok{color:var(--green)}
+.trend-warn{color:var(--warn)}
+
+/* ── TWO COL ── */
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:700px){.two-col{grid-template-columns:1fr}}
+.three-col{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+@media(max-width:700px){.three-col{grid-template-columns:1fr}}
+
+/* ── WIDGET ── */
+.widget{background:var(--card);border-radius:12px;padding:16px;border:1px solid rgba(255,255,255,0.05)}
+.widget-title{font-size:0.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:1.2px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center}
+
+/* ── INVENTORY ── */
+.inv-item{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.04)}
+.inv-item:last-child{border-bottom:none}
+.inv-name{flex:1;font-size:0.82rem}
+.inv-bar-wrap{width:80px;height:5px;background:rgba(255,255,255,0.08);border-radius:99px;overflow:hidden}
+.inv-bar{height:100%;border-radius:99px;transition:width 0.5s}
+.inv-qty{font-size:0.75rem;font-weight:600;min-width:36px;text-align:right}
+
+/* ── ALERTS ── */
+.alert-item{
+  display:flex;align-items:flex-start;gap:10px;
+  padding:10px 12px;border-radius:8px;margin-bottom:8px;
+  border:1px solid;font-size:0.8rem;line-height:1.4;
+}
+.alert-item.danger{background:rgba(255,92,92,0.06);border-color:rgba(255,92,92,0.2)}
+.alert-item.warn{background:rgba(255,190,69,0.06);border-color:rgba(255,190,69,0.2)}
+.alert-item.info{background:rgba(0,201,200,0.06);border-color:rgba(0,201,200,0.15)}
+.alert-item.success{background:rgba(46,255,160,0.05);border-color:rgba(46,255,160,0.2)}
+.alert-icon{font-size:0.9rem;margin-top:1px;flex-shrink:0}
+.alert-text{flex:1}
+.alert-time{font-size:0.65rem;color:var(--muted);flex-shrink:0;margin-top:2px}
+
+/* ── AI CHAT ── */
+#ai-panel{grid-row:1/3;background:var(--navy2);border-left:1px solid rgba(255,255,255,0.05);display:flex;flex-direction:column}
+.ai-header{padding:16px;border-bottom:1px solid rgba(255,255,255,0.05)}
+.ai-title{font-family:'Space Grotesk',sans-serif;font-size:0.9rem;font-weight:600;color:var(--teal)}
+.ai-sub{font-size:0.7rem;color:var(--muted);margin-top:2px}
+#chat-messages{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px;max-height:calc(100vh - 200px)}
+.msg{padding:10px 12px;border-radius:10px;font-size:0.8rem;line-height:1.5;max-width:95%}
+.msg.user{background:rgba(0,201,200,0.1);border:1px solid rgba(0,201,200,0.2);align-self:flex-end;color:var(--white)}
+.msg.ai{background:var(--card);border:1px solid rgba(255,255,255,0.06);align-self:flex-start;color:var(--white)}
+.msg.ai strong{color:var(--teal)}
+.msg.system{background:rgba(46,255,160,0.05);border:1px solid rgba(46,255,160,0.15);align-self:center;text-align:center;color:var(--green);font-size:0.72rem;width:100%}
+.ai-input-area{padding:12px;border-top:1px solid rgba(255,255,255,0.05);display:flex;gap:8px}
+.ai-input-area input{flex:1;background:var(--card);border:1px solid rgba(255,255,255,0.08);border-radius:8px;padding:8px 12px;color:var(--white);font-size:0.8rem;font-family:'Inter',sans-serif;outline:none}
+.ai-input-area input:focus{border-color:rgba(0,201,200,0.4)}
+.ai-input-area input::placeholder{color:var(--muted)}
+.btn-send{background:var(--teal2);border:none;border-radius:8px;padding:8px 12px;color:white;cursor:pointer;font-size:0.85rem;transition:background 0.2s}
+.btn-send:hover{background:var(--teal)}
+.quick-qs{padding:0 12px 10px;display:flex;flex-wrap:wrap;gap:6px}
+.quick-q{background:rgba(0,201,200,0.08);border:1px solid rgba(0,201,200,0.2);border-radius:100px;padding:4px 10px;font-size:0.68rem;color:var(--teal);cursor:pointer;transition:background 0.2s}
+.quick-q:hover{background:rgba(0,201,200,0.18)}
+
+/* ── SIMULATION PANEL ── */
+.sim-timeline{position:relative;padding-left:24px}
+.sim-timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:2px;background:rgba(0,201,200,0.15)}
+.sim-event{position:relative;padding:10px 0 10px 12px;font-size:0.8rem}
+.sim-event::before{content:'';position:absolute;left:-20px;top:14px;width:8px;height:8px;border-radius:50%;border:2px solid var(--teal);background:var(--navy2)}
+.sim-event.done::before{background:var(--teal)}
+.sim-event.current::before{background:var(--green);animation:blink 1s infinite}
+.sim-time{font-size:0.68rem;color:var(--muted);margin-bottom:2px}
+.sim-desc{color:var(--white)}
+
+/* ── STERILIZATION ── */
+.steril-item{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.04);font-size:0.8rem}
+.steril-item:last-child{border-bottom:none}
+.steril-status{font-size:0.65rem;font-weight:600;padding:2px 8px;border-radius:100px}
+.steril-status.ok{background:rgba(46,255,160,0.1);color:var(--green)}
+.steril-status.progress{background:rgba(0,201,200,0.1);color:var(--teal)}
+.steril-status.delayed{background:rgba(255,92,92,0.1);color:var(--alert)}
+
+/* ── PATIENT TABLE ── */
+.patient-table{width:100%;border-collapse:collapse;font-size:0.78rem}
+.patient-table th{text-align:left;padding:6px 10px;font-size:0.65rem;color:var(--muted);text-transform:uppercase;letter-spacing:1px;border-bottom:1px solid rgba(255,255,255,0.06)}
+.patient-table td{padding:8px 10px;border-bottom:1px solid rgba(255,255,255,0.04)}
+.patient-table tr:hover td{background:rgba(255,255,255,0.02)}
+.status-badge{font-size:0.65rem;font-weight:600;padding:2px 8px;border-radius:100px}
+.status-badge.in-chair{background:rgba(0,201,200,0.1);color:var(--teal)}
+.status-badge.waiting{background:rgba(255,190,69,0.1);color:var(--warn)}
+.status-badge.done{background:rgba(46,255,160,0.1);color:var(--green)}
+.status-badge.delayed{background:rgba(255,92,92,0.1);color:var(--alert)}
+
+/* ── CHART ── */
+.mini-chart{display:flex;align-items:flex-end;gap:4px;height:60px;margin-top:8px}
+.bar{flex:1;border-radius:3px 3px 0 0;transition:height 0.5s;min-height:4px;background:rgba(0,201,200,0.4)}
+.bar.active{background:var(--teal)}
+
+/* ── MOBILE TABS ── */
+.mobile-tabs{display:none;background:var(--navy2);border-bottom:1px solid rgba(255,255,255,0.06);padding:0 8px;overflow-x:auto;white-space:nowrap}
+.mobile-tab{display:inline-block;padding:10px 14px;font-size:0.75rem;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent}
+.mobile-tab.active{color:var(--teal);border-bottom-color:var(--teal)}
+@media(max-width:900px){
+  .mobile-tabs{display:block}
+  #sidebar{display:none}
+  #ai-panel{display:none}
+  #app{display:block;padding-top:58px}
+  #main{padding:12px}
+}
+
+/* ── SCROLLBAR ── */
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(0,201,200,0.2);border-radius:99px}
+</style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<div id="topbar">
+  <div class="tb-left">
+    <div class="logo">DentOS</div>
+    <div class="live-pill"><span class="live-dot"></span>LIVE</div>
+  </div>
+  <div class="tb-right">
+    <div class="clock" id="clock">--:--</div>
+    <div class="score-badge">Efficiency <span id="eff-score">--</span>%</div>
+  </div>
+</div>
+
+<!-- MOBILE TABS -->
+<div class="mobile-tabs">
+  <span class="mobile-tab active" onclick="switchTab('dashboard')">📊 Dashboard</span>
+  <span class="mobile-tab" onclick="switchTab('patients')">🦷 Patients</span>
+  <span class="mobile-tab" onclick="switchTab('inventory')">📦 Inventory</span>
+  <span class="mobile-tab" onclick="switchTab('simulation')">⏱ Timeline</span>
+  <span class="mobile-tab" onclick="switchTab('ai')">🤖 AI Assistant</span>
+</div>
+
+<!-- APP GRID -->
+<div id="app">
+
+  <!-- SIDEBAR -->
+  <nav id="sidebar">
+    <div class="nav-section">Clinic View</div>
+    <div class="nav-item active" onclick="switchPanel('dashboard',this)"><span class="nav-icon">📊</span> Dashboard</div>
+    <div class="nav-item" onclick="switchPanel('patients',this)"><span class="nav-icon">🦷</span> Patients</div>
+    <div class="nav-item" onclick="switchPanel('sterilization',this)"><span class="nav-icon">🔧</span> Sterilization</div>
+    <div class="nav-item" onclick="switchPanel('inventory',this)"><span class="nav-icon">📦</span> Inventory</div>
+    <div class="nav-item" onclick="switchPanel('simulation',this)"><span class="nav-icon">⏱</span> Day Timeline</div>
+    <div class="nav-section">Live Stats</div>
+    <div class="stat-mini"><span class="stat-mini-label">Waiting</span><span class="stat-mini-val" id="sb-waiting" style="color:var(--warn)">0</span></div>
+    <div class="stat-mini"><span class="stat-mini-label">In Chair</span><span class="stat-mini-val" id="sb-inchair" style="color:var(--teal)">0</span></div>
+    <div class="stat-mini"><span class="stat-mini-label">Done Today</span><span class="stat-mini-val" id="sb-done" style="color:var(--green)">0</span></div>
+    <div class="stat-mini"><span class="stat-mini-label">Alerts</span><span class="stat-mini-val" id="sb-alerts" style="color:var(--alert)">0</span></div>
+  </nav>
+
+  <!-- MAIN CONTENT -->
+  <main id="main">
+
+    <!-- DASHBOARD PANEL -->
+    <div class="panel active" id="panel-dashboard">
+      <div class="sec-title">Live Chair Status <span id="last-update">updating...</span></div>
+      <div class="chairs-grid" id="chairs-grid"></div>
+
+      <div class="metrics-row">
+        <div class="metric-card">
+          <div class="metric-label">Avg Wait Time</div>
+          <div class="metric-val trend-warn" id="avg-wait">--</div>
+          <div class="metric-sub">minutes</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Chair Utilization</div>
+          <div class="metric-val trend-ok" id="chair-util">--</div>
+          <div class="metric-sub">% of capacity</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Patients Seen</div>
+          <div class="metric-val" id="patients-seen" style="color:var(--blue)">--</div>
+          <div class="metric-sub">today</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Predicted Delay</div>
+          <div class="metric-val trend-up" id="pred-delay">--</div>
+          <div class="metric-sub">minutes behind</div>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="widget">
+          <div class="widget-title">Active Alerts <span id="alert-count" style="color:var(--alert)">0</span></div>
+          <div id="alerts-list"></div>
+        </div>
+        <div class="widget">
+          <div class="widget-title">Hourly Patient Flow</div>
+          <div class="mini-chart" id="hourly-chart"></div>
+          <div style="display:flex;justify-content:space-between;margin-top:4px;font-size:0.62rem;color:var(--muted)">
+            <span>8am</span><span>10am</span><span>12pm</span><span>2pm</span><span>4pm</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PATIENTS PANEL -->
+    <div class="panel" id="panel-patients">
+      <div class="sec-title">Patient Queue <span>real-time</span></div>
+      <div class="widget" style="overflow-x:auto">
+        <table class="patient-table">
+          <thead>
+            <tr><th>#</th><th>Patient</th><th>Procedure</th><th>Chair</th><th>Wait</th><th>Status</th></tr>
+          </thead>
+          <tbody id="patient-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- STERILIZATION PANEL -->
+    <div class="panel" id="panel-sterilization">
+      <div class="sec-title">Sterilization Tracking <span>instrument trays</span></div>
+      <div class="two-col">
+        <div class="widget">
+          <div class="widget-title">Tray Status</div>
+          <div id="steril-list"></div>
+        </div>
+        <div class="widget">
+          <div class="metric-label" style="margin-bottom:8px">Cycle Summary</div>
+          <div class="metric-val trend-ok" id="steril-ok" style="font-size:1.4rem">--</div>
+          <div class="metric-sub">trays ready</div>
+          <div style="height:12px"></div>
+          <div class="metric-val trend-up" id="steril-delayed" style="font-size:1.4rem">--</div>
+          <div class="metric-sub">trays delayed</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- INVENTORY PANEL -->
+    <div class="panel" id="panel-inventory">
+      <div class="sec-title">Inventory Intelligence <span>AI-monitored</span></div>
+      <div class="two-col">
+        <div class="widget">
+          <div class="widget-title">Material Levels</div>
+          <div id="inv-list"></div>
+        </div>
+        <div class="widget">
+          <div class="widget-title">AI Forecast</div>
+          <div id="inv-forecast"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SIMULATION PANEL -->
+    <div class="panel" id="panel-simulation">
+      <div class="sec-title">Day Timeline <span>simulated clinic day</span></div>
+      <div class="two-col">
+        <div class="widget">
+          <div class="widget-title">Today's Events</div>
+          <div class="sim-timeline" id="sim-timeline"></div>
+        </div>
+        <div class="widget">
+          <div class="widget-title">Simulation Controls</div>
+          <div style="display:flex;flex-direction:column;gap:10px;margin-top:8px">
+            <button class="sim-btn" onclick="simSpeed(1)" id="btn-1x" style="background:rgba(0,201,200,0.15);border:1px solid rgba(0,201,200,0.3);border-radius:8px;padding:8px;color:var(--teal);cursor:pointer;font-size:0.8rem">▶ Normal Speed (1×)</button>
+            <button class="sim-btn" onclick="simSpeed(3)" id="btn-3x" style="background:rgba(0,201,200,0.06);border:1px solid rgba(0,201,200,0.15);border-radius:8px;padding:8px;color:var(--muted);cursor:pointer;font-size:0.8rem">⏩ Fast (3×)</button>
+            <button class="sim-btn" onclick="simSpeed(10)" id="btn-10x" style="background:rgba(0,201,200,0.06);border:1px solid rgba(0,201,200,0.15);border-radius:8px;padding:8px;color:var(--muted);cursor:pointer;font-size:0.8rem">⚡ Ultra Fast (10×)</button>
+            <button onclick="resetSim()" style="background:rgba(255,92,92,0.08);border:1px solid rgba(255,92,92,0.2);border-radius:8px;padding:8px;color:var(--alert);cursor:pointer;font-size:0.8rem">↺ Reset Day</button>
+          </div>
+          <div style="margin-top:16px">
+            <div class="metric-label">Sim Time Progress</div>
+            <div style="background:rgba(255,255,255,0.06);border-radius:99px;height:6px;margin-top:6px;overflow:hidden">
+              <div id="sim-progress" style="height:100%;background:var(--teal);border-radius:99px;transition:width 0.5s;width:0%"></div>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:0.65rem;color:var(--muted);margin-top:4px"><span>8:00 AM</span><span>6:00 PM</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- AI PANEL -->
+  <div id="ai-panel">
+    <div class="ai-header">
+      <div class="ai-title">🤖 DentOS AI Assistant</div>
+      <div class="ai-sub">Ask anything about your clinic</div>
+    </div>
+    <div id="chat-messages">
+      <div class="msg system">Clinic simulation started</div>
+      <div class="msg ai">Hello! I'm monitoring your clinic in real time. I'll alert you to delays, inventory issues, and workflow bottlenecks. What would you like to know?</div>
+    </div>
+    <div class="quick-qs">
+      <span class="quick-q" onclick="askQ('Why are wait times increasing?')">Wait times?</span>
+      <span class="quick-q" onclick="askQ('Which chair needs attention?')">Chair status?</span>
+      <span class="quick-q" onclick="askQ('What inventory is low?')">Inventory?</span>
+      <span class="quick-q" onclick="askQ('Sterilization status?')">Sterilization?</span>
+    </div>
+    <div class="ai-input-area">
+      <input type="text" id="ai-input" placeholder="Ask DentOS AI..." onkeydown="if(event.key==='Enter')sendMsg()">
+      <button class="btn-send" onclick="sendMsg()">→</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ═══════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════
+const NAMES = ['Sara M.','Ali R.','Mina K.','Reza H.','Neda F.','Dara S.','Leila A.','Omid T.','Yasmin N.','Kaveh B.','Shirin P.','Arash G.','Fara J.','Sinan C.','Nour E.','Tara W.','Bijan L.','Maryam Z.'];
+const PROCS = ['Cleaning','Filling','Root Canal','Extraction','Crown','Implant','Whitening','X-Ray','Consultation','Bridge Work'];
+const DENTISTS = ['Dr. Ahmadi','Dr. Karimi','Dr. Hosseini','Dr. Moradi','Dr. Rahmani','Dr. Nikpour','Dr. Sadeghi'];
+
+let chairs = [];
+let patients = [];
+let alerts = [];
+let inventory = [];
+let trays = [];
+let simEvents = [];
+let simMinute = 0; // 0 = 8am, 600 = 6pm (10 hours)
+let simSpeedMult = 1;
+let patientsSeen = 0;
+let simInterval = null;
+let hourlyFlow = new Array(10).fill(0);
+let aiTyping = false;
+
+// ═══════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════
+function init() {
+  initChairs();
+  initInventory();
+  initTrays();
+  buildSimEvents();
+  renderAll();
+  startSim();
+  updateClock();
+  setInterval(updateClock, 1000);
+  setInterval(renderAll, 2000);
+  generateAIAlert();
+  setInterval(generateAIAlert, 25000);
+}
+
+function initChairs() {
+  const statuses = ['ready','busy','busy','ready','alert','busy','ready','prep','ready','busy'];
+  const procs = ['—','Implant','Filling','—','Root Canal','Extraction','—','Cleaning','—','Crown'];
+  const pts = ['','Neda F.','Ali R.','','Sara M.','Reza H.','','Mina K.','','Omid T.'];
+  const timers = [0,18,25,0,42,12,0,8,0,30];
+  chairs = statuses.map((s,i) => ({
+    id:i+1, status:s, proc:procs[i], patient:pts[i],
+    timer:timers[i], dentist:DENTISTS[i%7], maxTime: timers[i] + Math.floor(Math.random()*20+10)
+  }));
+}
+
+function initInventory() {
+  inventory = [
+    {name:'Composite A2', qty:12, max:50, warn:15, unit:'units'},
+    {name:'Anesthetic 2%', qty:38, max:60, warn:20, unit:'vials'},
+    {name:'Gloves (M)', qty:85, max:200, warn:30, unit:'pairs'},
+    {name:'Gauze Pads', qty:22, max:100, warn:25, unit:'packs'},
+    {name:'Bone Graft', qty:4, max:20, warn:6, unit:'units'},
+    {name:'Suture 4-0', qty:9, max:30, warn:8, unit:'packs'},
+    {name:'Impression Mat.', qty:31, max:40, warn:10, unit:'trays'},
+  ];
+}
+
+function initTrays() {
+  trays = [
+    {id:'T-01', kit:'Implant Kit', status:'ok', mins:0},
+    {id:'T-02', kit:'Standard Set', status:'ok', mins:0},
+    {id:'T-03', kit:'Extraction Set', status:'progress', mins:18},
+    {id:'T-04', kit:'Perio Kit', status:'ok', mins:0},
+    {id:'T-05', kit:'Crown Kit', status:'delayed', mins:35},
+    {id:'T-06', kit:'Endo Kit', status:'progress', mins:12},
+    {id:'T-07', kit:'Cleaning Set', status:'ok', mins:0},
+    {id:'T-08', kit:'Surgical Kit', status:'delayed', mins:48},
+  ];
+}
+
+function buildSimEvents() {
+  simEvents = [
+    {min:0, type:'info', text:'Clinic opens. Morning setup complete.'},
+    {min:5, type:'patient', text:'First patients arrive — 3 scheduled 8:00 AM.'},
+    {min:20, text:'Dr. Ahmadi starts root canal on Chair 5.', type:'warn'},
+    {min:35, text:'Tray T-05 delayed. Crown kit not sterilized.', type:'alert'},
+    {min:50, text:'Waiting room at 4 patients. Flow normal.', type:'info'},
+    {min:70, text:'Dr. Karimi requests Composite A2 — stock low!', type:'warn'},
+    {min:90, text:'Chair 3 freed up. Next patient assigned.', type:'info'},
+    {min:110, text:'Sterilization backlog on T-08 — surgical kit.', type:'alert'},
+    {min:130, text:'Lunch break 1:00 PM. 5 chairs active.', type:'info'},
+    {min:150, text:'Post-lunch rush: 7 patients waiting.', type:'warn'},
+    {min:175, text:'Chair 5 delay extended +12 min.', type:'alert'},
+    {min:200, text:'Bone graft supply critical — order needed.', type:'alert'},
+    {min:230, text:'Afternoon flow stabilizing. 3 chairs busy.', type:'info'},
+    {min:270, text:'Last appointments. Clinic winding down.', type:'info'},
+    {min:310, text:'Day complete. 47 patients seen.', type:'success'},
+  ];
+}
+
+// ═══════════════════════════════════════════════
+// SIMULATION ENGINE
+// ═══════════════════════════════════════════════
+function startSim() {
+  if(simInterval) clearInterval(simInterval);
+  simInterval = setInterval(tickSim, 1000 / simSpeedMult);
+}
+
+function tickSim() {
+  simMinute += 1;
+  if(simMinute > 600) { simMinute = 600; clearInterval(simInterval); return; }
+
+  // Progress
+  document.getElementById('sim-progress').style.width = (simMinute/600*100)+'%';
+
+  // Trigger events
+  simEvents.forEach(e => {
+    if(e.min === simMinute && !e.triggered) {
+      e.triggered = true;
+      e.done = true;
+      addAlert(e.type, e.text);
+      if(e.type === 'patient') patientsSeen += Math.floor(Math.random()*3+1);
+    }
+  });
+
+  // Evolve chairs randomly
+  if(simMinute % 20 === 0) evolveChairs();
+  if(simMinute % 15 === 0) evolveInventory();
+  if(simMinute % 25 === 0) evolveTrays();
+  if(simMinute % 60 === 0) { patientsSeen += Math.floor(Math.random()*5+3); hourlyFlow[Math.floor(simMinute/60)] = Math.floor(Math.random()*8+3); }
+
+  renderAll();
+}
+
+function evolveChairs() {
+  const transitions = {ready:['busy','ready','ready'], busy:['busy','busy','ready','delay'], delay:['delay','alert','busy'], alert:['alert','delay','busy'], prep:['ready','prep']};
+  chairs.forEach(ch => {
+    if(Math.random() < 0.3) {
+      const opts = transitions[ch.status] || ['ready'];
+      ch.status = opts[Math.floor(Math.random()*opts.length)];
+      if(ch.status === 'busy') {
+        ch.patient = NAMES[Math.floor(Math.random()*NAMES.length)];
+        ch.proc = PROCS[Math.floor(Math.random()*PROCS.length)];
+        ch.timer = Math.floor(Math.random()*15+5);
+        ch.maxTime = ch.timer + Math.floor(Math.random()*25+10);
+      } else if(ch.status === 'ready') {
+        ch.patient = ''; ch.proc = '—'; ch.timer = 0;
+      }
+    } else if(ch.status === 'busy' || ch.status === 'delay') {
+      ch.timer = Math.max(0, ch.timer - 2);
+    }
+  });
+}
+
+function evolveInventory() {
+  inventory.forEach(item => {
+    if(Math.random() < 0.4) item.qty = Math.max(0, item.qty - Math.floor(Math.random()*3+1));
+  });
+}
+
+function evolveTrays() {
+  trays.forEach(t => {
+    if(t.status === 'progress') { t.mins = Math.max(0, t.mins - 5); if(t.mins<=0) t.status='ok'; }
+    else if(t.status === 'delayed') { if(Math.random()<0.3) t.status='progress'; }
+  });
+}
+
+function simSpeed(x) {
+  simSpeedMult = x;
+  ['1x','3x','10x'].forEach(id => {
+    const btn = document.getElementById('btn-'+id);
+    if(btn) { btn.style.color='var(--muted)'; btn.style.background='rgba(0,201,200,0.06)'; btn.style.borderColor='rgba(0,201,200,0.15)'; }
+  });
+  const active = document.getElementById('btn-'+x+'x');
+  if(active) { active.style.color='var(--teal)'; active.style.background='rgba(0,201,200,0.15)'; active.style.borderColor='rgba(0,201,200,0.3)'; }
+  startSim();
+}
+
+function resetSim() {
+  simMinute = 0; patientsSeen = 0; hourlyFlow = new Array(10).fill(0);
+  simEvents.forEach(e => { e.triggered = false; e.done = false; });
+  alerts = [];
+  initChairs(); initInventory(); initTrays();
+  startSim(); renderAll();
+  addChatMsg('system','Day reset. New simulation started.');
+}
+
+// ═══════════════════════════════════════════════
+// ALERTS
+// ═══════════════════════════════════════════════
+function addAlert(type, text) {
+  const h = Math.floor(simMinute/60)+8;
+  const m = (simMinute%60).toString().padStart(2,'0');
+  const timeStr = `${h}:${m}`;
+  alerts.unshift({type, text, time:timeStr});
+  if(alerts.length > 12) alerts.pop();
+}
+
+// ═══════════════════════════════════════════════
+// RENDER
+// ═══════════════════════════════════════════════
+function renderAll() {
+  renderChairs();
+  renderMetrics();
+  renderAlerts();
+  renderPatients();
+  renderSterilization();
+  renderInventory();
+  renderTimeline();
+  renderSidebar();
+  renderChart();
+}
+
+function renderChairs() {
+  const g = document.getElementById('chairs-grid');
+  if(!g) return;
+  g.innerHTML = chairs.map(ch => `
+    <div class="chair-card ${ch.status}" onclick="clickChair(${ch.id})">
+      <div class="chair-num">${ch.id}</div>
+      <div class="chair-status">${ch.status}</div>
+      <div class="chair-patient">${ch.patient || '—'}</div>
+      ${ch.timer>0 ? `<div class="chair-timer">${ch.timer}min</div>` : ''}
+    </div>
+  `).join('');
+  document.getElementById('last-update').textContent = `updated ${new Date().toLocaleTimeString()}`;
+}
+
+function renderMetrics() {
+  const waiting = chairs.filter(c=>c.status==='delay'||c.status==='alert').length;
+  const busy = chairs.filter(c=>c.status==='busy'||c.status==='delay'||c.status==='alert').length;
+  const util = Math.round(busy/chairs.length*100);
+  const avgW = waiting > 0 ? Math.floor(simMinute/10 % 20 + 8) : 3;
+  const delay = chairs.filter(c=>c.status==='alert').length * 12;
+
+  document.getElementById('avg-wait').textContent = avgW;
+  document.getElementById('chair-util').textContent = util;
+  document.getElementById('patients-seen').textContent = patientsSeen;
+  document.getElementById('pred-delay').textContent = delay;
+  document.getElementById('eff-score').textContent = Math.max(60, 100 - delay - waiting*3);
+}
+
+function renderAlerts() {
+  const el = document.getElementById('alerts-list');
+  if(!el) return;
+  if(alerts.length === 0) { el.innerHTML = '<div style="color:var(--muted);font-size:0.78rem;padding:8px 0">No active alerts — clinic running smoothly ✓</div>'; return; }
+  const icons = {alert:'🔴', warn:'⚠️', info:'ℹ️', success:'✅', patient:'👤'};
+  el.innerHTML = alerts.slice(0,5).map(a => `
+    <div class="alert-item ${a.type==='alert'?'danger':a.type==='warn'?'warn':a.type==='success'?'success':'info'}">
+      <span class="alert-icon">${icons[a.type]||'ℹ️'}</span>
+      <span class="alert-text">${a.text}</span>
+      <span class="alert-time">${a.time}</span>
+    </div>
+  `).join('');
+  document.getElementById('alert-count').textContent = alerts.filter(a=>a.type==='alert').length;
+}
+
+function renderPatients() {
+  const tb = document.getElementById('patient-tbody');
+  if(!tb) return;
+  const active = chairs.filter(c=>c.patient).map(c=>({...c, waitMin: c.timer}));
+  const waiting = [{patient:'Leila A.', proc:'Whitening', chair:'—', wait:7, status:'waiting'},
+    {patient:'Bijan L.', proc:'Cleaning', chair:'—', wait:15, status:'waiting'},
+    {patient:'Nour E.', proc:'X-Ray', chair:'—', wait:22, status:'waiting'}];
+  const done = Array.from({length:Math.min(patientsSeen,5)},(_,i)=>({patient:NAMES[i],proc:PROCS[i%PROCS.length],chair:'-',wait:0,status:'done'}));
+
+  const rows = [...active.map(c=>({patient:c.patient,proc:c.proc,chair:c.id,wait:c.timer,status:c.status==='alert'?'delayed':'in-chair'})),
+    ...waiting,...done.slice(0,3)];
+
+  tb.innerHTML = rows.map((r,i)=>`<tr>
+    <td>${i+1}</td><td>${r.patient}</td><td>${r.proc||'—'}</td>
+    <td>${r.chair||'—'}</td>
+    <td>${r.wait?r.wait+' min':'—'}</td>
+    <td><span class="status-badge ${r.status}">${r.status.replace('-',' ')}</span></td>
+  </tr>`).join('');
+}
+
+function renderSterilization() {
+  const sl = document.getElementById('steril-list');
+  if(!sl) return;
+  sl.innerHTML = trays.map(t=>`
+    <div class="steril-item">
+      <div>
+        <div style="font-size:0.82rem">${t.id} — ${t.kit}</div>
+        ${t.status!=='ok'?`<div style="font-size:0.68rem;color:var(--muted)">${t.mins} min remaining</div>`:''}
+      </div>
+      <span class="steril-status ${t.status}">${t.status==='ok'?'Ready':t.status==='progress'?'In Progress':'Delayed'}</span>
+    </div>
+  `).join('');
+  document.getElementById('steril-ok').textContent = trays.filter(t=>t.status==='ok').length;
+  document.getElementById('steril-delayed').textContent = trays.filter(t=>t.status==='delayed').length;
+}
+
+function renderInventory() {
+  const il = document.getElementById('inv-list');
+  if(!il) return;
+  il.innerHTML = inventory.map(item => {
+    const pct = Math.round(item.qty/item.max*100);
+    const col = pct < 20 ? 'var(--alert)' : pct < 40 ? 'var(--warn)' : 'var(--green)';
+    return `<div class="inv-item">
+      <div class="inv-name">${item.name}</div>
+      <div class="inv-bar-wrap"><div class="inv-bar" style="width:${pct}%;background:${col}"></div></div>
+      <div class="inv-qty" style="color:${col}">${item.qty}</div>
+    </div>`;
+  }).join('');
+
+  const low = inventory.filter(i=>i.qty<=i.warn);
+  const fc = document.getElementById('inv-forecast');
+  if(fc) fc.innerHTML = low.length === 0
+    ? '<div style="color:var(--green);font-size:0.8rem">✓ All materials adequate</div>'
+    : low.map(i=>`<div class="alert-item warn"><span class="alert-icon">📦</span><span class="alert-text"><strong>${i.name}</strong> — ${i.qty} ${i.unit} left. Reorder soon.</span></div>`).join('');
+}
+
+function renderTimeline() {
+  const tl = document.getElementById('sim-timeline');
+  if(!tl) return;
+  tl.innerHTML = simEvents.map(e=>`
+    <div class="sim-event ${e.done?'done':simMinute>=e.min-2&&simMinute<=e.min+2?'current':''}">
+      <div class="sim-time">${Math.floor(e.min/60)+8}:${(e.min%60).toString().padStart(2,'0')} ${Math.floor(e.min/60)+8<12?'AM':'PM'}</div>
+      <div class="sim-desc">${e.text}</div>
+    </div>
+  `).join('');
+}
+
+function renderSidebar() {
+  const waiting = chairs.filter(c=>c.status==='delay'||c.status==='alert').length;
+  const inchair = chairs.filter(c=>c.status==='busy').length;
+  const al = alerts.filter(a=>a.type==='alert').length;
+  document.getElementById('sb-waiting').textContent = waiting;
+  document.getElementById('sb-inchair').textContent = inchair;
+  document.getElementById('sb-done').textContent = patientsSeen;
+  document.getElementById('sb-alerts').textContent = al;
+}
+
+function renderChart() {
+  const c = document.getElementById('hourly-chart');
+  if(!c) return;
+  const vals = [...hourlyFlow.slice(0,9)];
+  const max = Math.max(...vals,1);
+  c.innerHTML = vals.map((v,i)=>`<div class="bar ${i===Math.floor(simMinute/60)?'active':''}" style="height:${Math.round(v/max*100)}%;"></div>`).join('');
+}
+
+// ═══════════════════════════════════════════════
+// CLOCK
+// ═══════════════════════════════════════════════
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clock').textContent = now.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+}
+
+// ═══════════════════════════════════════════════
+// NAVIGATION
+// ═══════════════════════════════════════════════
+function switchPanel(name, el) {
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  const p = document.getElementById('panel-'+name);
+  if(p) p.classList.add('active');
+  if(el) el.classList.add('active');
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.mobile-tab').forEach(t=>t.classList.remove('active'));
+  event.target.classList.add('active');
+  if(name === 'ai') {
+    document.getElementById('ai-panel').style.display='flex';
+    document.getElementById('main').style.display='none';
+  } else {
+    document.getElementById('ai-panel').style.display='none';
+    document.getElementById('main').style.display='flex';
+    switchPanel(name, null);
+  }
+}
+
+function clickChair(id) {
+  const ch = chairs.find(c=>c.id===id);
+  if(!ch) return;
+  const msgs = {
+    ready: `Chair ${id} is ready and available. No patient assigned.`,
+    busy: `Chair ${id} is occupied. Patient: ${ch.patient||'Unknown'}, Procedure: ${ch.proc||'—'}, Dentist: ${ch.dentist}. Estimated ${ch.timer} minutes remaining.`,
+    delay: `⚠️ Chair ${id} is running behind. Patient ${ch.patient} has been waiting ${ch.timer} minutes. Consider reassigning if possible.`,
+    alert: `🔴 Chair ${id} has a critical delay! Patient ${ch.patient} — ${ch.proc}. Delay of ${ch.timer} minutes. Immediate attention required.`,
+    prep: `Chair ${id} is being prepared. Ready in approximately 5 minutes.`,
+  };
+  addChatMsg('ai', msgs[ch.status] || `Chair ${id} status: ${ch.status}`);
+}
+
+// ═══════════════════════════════════════════════
+// AI CHAT
+// ═══════════════════════════════════════════════
+function sendMsg() {
+  const input = document.getElementById('ai-input');
+  const val = input.value.trim();
+  if(!val || aiTyping) return;
+  addChatMsg('user', val);
+  input.value = '';
+  setTimeout(()=>generateAIResponse(val), 600);
+}
+
+function askQ(q) { document.getElementById('ai-input').value=q; sendMsg(); }
+
+function addChatMsg(role, text) {
+  const msgs = document.getElementById('chat-messages');
+  if(!msgs) return;
+  const div = document.createElement('div');
+  div.className = 'msg ' + role;
+  div.innerHTML = text;
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function generateAIResponse(q) {
+  aiTyping = true;
+  const waiting = chairs.filter(c=>c.status==='delay'||c.status==='alert').length;
+  const busy = chairs.filter(c=>c.status==='busy').length;
+  const delayed = chairs.filter(c=>c.status==='delay');
+  const alerted = chairs.filter(c=>c.status==='alert');
+  const lowInv = inventory.filter(i=>i.qty<=i.warn);
+  const delayedTrays = trays.filter(t=>t.status==='delayed');
+
+  const ql = q.toLowerCase();
+  let response = '';
+
+  if(ql.includes('wait') || ql.includes('delay')) {
+    response = waiting === 0
+      ? '✅ Good news — no significant delays right now. All chairs are running on schedule.'
+      : `⚠️ Currently <strong>${waiting} chair(s)</strong> are behind schedule.${alerted.length>0?' Chair(s) '+alerted.map(c=>c.id).join(', ')+' need immediate attention.':''}${delayed.length>0?' Chair(s) '+delayed.map(c=>c.id).join(', ')+' are running late.':''} I recommend reassigning patients to available chairs to recover time.`;
+  } else if(ql.includes('inventory') || ql.includes('stock') || ql.includes('material') || ql.includes('low')) {
+    response = lowInv.length === 0
+      ? '✅ All inventory levels are within safe ranges. No reorders needed right now.'
+      : `📦 <strong>${lowInv.length} items</strong> are below threshold: ${lowInv.map(i=>`<strong>${i.name}</strong> (${i.qty} left)`).join(', ')}. I recommend placing an order today to avoid mid-treatment shortages.`;
+  } else if(ql.includes('chair') || ql.includes('which')) {
+    const alertChairs = alerted.map(c=>`Chair ${c.id}`).join(', ');
+    response = alerted.length > 0
+      ? `🔴 <strong>${alertChairs}</strong> need immediate attention. ${busy} chairs are actively busy. ${chairs.filter(c=>c.status==='ready').length} chairs are free and ready.`
+      : `✅ No critical chairs right now. ${busy} busy, ${chairs.filter(c=>c.status==='ready').length} ready, ${delayed.length} slightly delayed.`;
+  } else if(ql.includes('steril')) {
+    response = delayedTrays.length === 0
+      ? '✅ All sterilization trays are on schedule.'
+      : `🔧 <strong>${delayedTrays.length} tray(s)</strong> are delayed: ${delayedTrays.map(t=>t.kit).join(', ')}. This may cause chain delays if these kits are needed for upcoming procedures.`;
+  } else if(ql.includes('hello') || ql.includes('hi') || ql.includes('سلام')) {
+    response = `Hello! I'm monitoring ${chairs.length} chairs, ${patients.length} patients, and ${inventory.length} inventory items in real time. What would you like to check?`;
+  } else if(ql.includes('efficiency') || ql.includes('score') || ql.includes('how')) {
+    const eff = Math.max(60, 100 - alerted.length*15 - delayed.length*8);
+    response = `📊 Current efficiency score: <strong>${eff}%</strong>. ${eff>85?'Clinic is running well.':eff>70?'Some bottlenecks detected — manageable.':'Significant delays detected. Action recommended.'} ${patientsSeen} patients seen today so far.`;
+  } else {
+    const fallbacks = [
+      `Based on current data: ${busy} chairs active, ${waiting} delayed, efficiency at ${Math.max(60,100-alerted.length*15-delayed.length*8)}%. ${lowInv.length>0?`Watch out for ${lowInv.map(i=>i.name).join(', ')}.`:'Inventory OK.'}`,
+      `Right now I'm tracking ${chairs.filter(c=>c.status!=='ready').length} active chairs and monitoring ${inventory.filter(i=>i.qty>0).length} inventory items. Is there a specific area you'd like me to focus on?`,
+      `The clinic is currently at ${Math.round(chairs.filter(c=>c.status==='busy'||c.status==='delay').length/chairs.length*100)}% chair utilization. ${alerted.length>0?'⚠️ Some chairs need attention.':'Running smoothly overall.'}`,
+    ];
+    response = fallbacks[Math.floor(Math.random()*fallbacks.length)];
+  }
+
+  setTimeout(()=>{ addChatMsg('ai', response); aiTyping=false; }, 800);
+}
+
+function generateAIAlert() {
+  const lowInv = inventory.filter(i=>i.qty<=i.warn);
+  const alertChairs = chairs.filter(c=>c.status==='alert');
+  const delayedT = trays.filter(t=>t.status==='delayed');
+
+  const possible = [];
+  if(alertChairs.length>0) possible.push(`🔴 <strong>Alert:</strong> Chair ${alertChairs.map(c=>c.id).join(', ')} is showing critical delay. Patient waiting over threshold.`);
+  if(lowInv.length>0) possible.push(`📦 <strong>Inventory:</strong> ${lowInv[0].name} is running low (${lowInv[0].qty} ${lowInv[0].unit} remaining).`);
+  if(delayedT.length>0) possible.push(`🔧 <strong>Sterilization:</strong> ${delayedT[0].kit} is delayed — may affect upcoming procedures.`);
+
+  if(possible.length>0) addChatMsg('ai', possible[Math.floor(Math.random()*possible.length)]);
+}
+
+// ═══════════════════════════════════════════════
+// START
+// ═══════════════════════════════════════════════
+init();
+</script>
+</body>
+</html>
